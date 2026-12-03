@@ -1,4 +1,23 @@
-# Zeus-Protocol
+<p align="center">
+  <img src="icon-512.png" width="96" alt="ZEUS Protocol logo">
+</p>
+
+<h1 align="center">ZEUS Protocol</h1>
+
+<p align="center">
+  <b>Personal wellness tracker – agenda, routines, supplements, calendar and biomarkers in one place.</b><br>
+  A single self-contained HTML file, installable on the iPhone home screen.
+</p>
+
+<p align="center">
+  <a href="https://sax7lab.github.io/Zeus-Protocol/"><b>Live app</b></a> ·
+  <a href="ROADMAP.md">Roadmap</a> ·
+  <a href="https://www.linkedin.com/in/alexander-stelzer-3b62881a0/">LinkedIn</a>
+</p>
+
+---
+
+## About
 
 ZEUS Protocol is a personal wellness tracker built as a single self-contained
 HTML file — no build step, no framework — served from GitHub Pages and added

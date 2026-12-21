@@ -458,3 +458,11 @@ entrypoint = "./functions/whoop-sync-all/index.ts"
 # Specifies static files to be bundled with the function. Supports glob patterns.
 # For example, if you want to serve static HTML pages in your function:
 # static_files = [ "./functions/whoop-sync-all/*.html" ]
+
+[functions.widget]
+enabled = true
+# Called by the Scriptable widget, which holds a long-lived device token
+# (same table and scheme as ingest), never a Supabase session JWT.
+verify_jwt = false
+import_map = "./functions/widget/deno.json"
+entrypoint = "./functions/widget/index.ts"

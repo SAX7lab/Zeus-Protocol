@@ -192,3 +192,29 @@ create policy "own whoop tokens" on whoop_tokens
 select tablename, rowsecurity
 from pg_tables
 where schemaname = 'public' and tablename = 'whoop_tokens';
+
+-- ============================================================
+-- Home Screen widget summary (ROADMAP.md 6.4, Scriptable route).
+-- ============================================================
+
+-- One row per user: the next 7 days of routines, supplement blocks and
+-- dated tasks, with done flags and per-day totals, precomputed by the app
+-- (widgetSummary() in index.html) from the same functions the agenda and
+-- the progress bar use, so the widget can never disagree with the app.
+-- Holds nothing app_data doesn't already hold: no calendar events, no
+-- biomarkers. Read by the `widget` Edge Function with a device token.
+create table if not exists widget_summary (
+  user_id    uuid        primary key references auth.users on delete cascade,
+  data       jsonb       not null,
+  updated_at timestamptz not null default now()
+);
+
+alter table widget_summary enable row level security;
+
+drop policy if exists "own widget summary" on widget_summary;
+create policy "own widget summary" on widget_summary
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+select tablename, rowsecurity
+from pg_tables
+where schemaname = 'public' and tablename = 'widget_summary';

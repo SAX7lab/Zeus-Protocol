@@ -66,3 +66,24 @@ automation.
 See `ROADMAP.md` for what's shipped, in progress, and deliberately deferred
 (a native app shell, home-screen widgets), and `CLAUDE.md` for the
 constraints and conventions the codebase follows.
+
+## Home Screen widget
+
+A medium/small Home Screen widget and Lock Screen widgets (progress ring and
+next items), drawn by the free **Scriptable** app from `widget/zeus-widget.js`.
+The app saves a small 7-day summary (`widget_summary`) after every sync; the
+read-only `widget` Edge Function serves it to the script with a device token.
+No calendar events or lab values are included. Setup:
+
+1. Install **Scriptable** from the App Store.
+2. In Zeus (signed in): Settings → Connections → generate a token labelled
+   `Widget`, and copy it (it is shown only once).
+3. In Scriptable: **+** → paste the contents of
+   `https://sax7lab.github.io/Zeus-Protocol/widget/zeus-widget.js` → name it
+   `Zeus` → run it once (▶) and paste the token when asked.
+4. Home Screen: long-press → **Edit → Add Widget → Scriptable** → Medium →
+   tap the widget → Script: `Zeus`, When Interacting: `Run Script`.
+5. Optional Lock Screen: long-press the Lock Screen → Customise → add a
+   Scriptable widget (rectangular or circular) → Script: `Zeus`.
+
+To revoke access, revoke the token in Connections.

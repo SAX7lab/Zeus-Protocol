@@ -1841,7 +1841,7 @@ async function cloudPushNow(){
   if(cloudPushInFlight) return;   // a fresh edit during the request re-arms the timer on its own
   const payload=cloudSyncPayload();
   const json=JSON.stringify(payload);
-  if(json===cloudLastPushedJSON){ cloudStatus='synced'; if(activeTab==='cal') render(); return; }
+  if(json===cloudLastPushedJSON){ cloudStatus='synced'; cloudPushWidget(); if(activeTab==='cal') render(); return; }
   cloudPushInFlight=true;
   cloudStatus='pending'; if(activeTab==='cal') render();
   try{
@@ -1852,6 +1852,7 @@ async function cloudPushNow(){
     if(error) throw error;
     cloudLastPushedJSON=json; cloudLastSyncedAt=nowIso; saveCloudMeta();
     cloudStatus='synced'; cloudStatusMsg='';
+    cloudPushWidget();
   }catch(e){
     cloudStatus=navigator.onLine?'error':'offline';
     cloudStatusMsg=e.message||'Sync failed.';
@@ -1859,6 +1860,52 @@ async function cloudPushNow(){
     cloudPushInFlight=false;
     if(activeTab==='cal') render();
   }
+}
+
+/* ---------- HOME SCREEN WIDGET (ROADMAP.md 6.4, Scriptable route) ----------
+   The widget can't read this page's local storage, so after every sync the
+   app writes a small precomputed summary to widget_summary, which the
+   `widget` Edge Function serves to the Scriptable script on the phone.
+
+   Seven days, not just today: the widget keeps showing the right day after
+   midnight even if the app isn't opened. Counts follow renderProgress()'s
+   Agenda rule exactly — active routines plus every supplement item — so the
+   widget's % is the app's %. Read-only on purpose: state[k]||{} rather than
+   marks()/optMarks(), which create empty day entries and would make
+   saveAll() see a change and push again. Calendar events are left out:
+   they come from feeds and are never stored in the cloud. */
+function widgetSummary(){
+  const days=[];
+  for(let i=0;i<7;i++){
+    const d=new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()+i);
+    const k=key(d), mr=state[k]||{}, ms=suppState[k]||{}, oo=optOn[k]||{};
+    const rs=routinesOn(d).filter(r=>!r.optional||oo[r.id]);
+    const supps=allSupps();
+    const items=[];
+    rs.forEach(r=>items.push({t:r.time, title:r.title, kind:'routine', cat:r.cat, done:!!mr[r.id]}));
+    SUPP_BLOCKS.filter(b=>b.items.length).forEach(b=>items.push({t:b.time,
+      title:'Supplements · '+b.title, kind:'supp', done:b.items.every(it=>ms[it.id])}));
+    visibleTasks().filter(t=>t.date===k&&t.time)
+      .forEach(t=>items.push({t:t.time, title:t.title||'Untitled', kind:'task', done:!!t.done}));
+    items.sort((a,b)=>a.t.localeCompare(b.t));
+    const total=rs.length+supps.length;
+    const done=rs.filter(r=>mr[r.id]).length+supps.filter(it=>ms[it.id]).length;
+    days.push({date:k, total, done, items});
+  }
+  return {v:1, days};
+}
+let cloudLastWidgetJSON=null;
+async function cloudPushWidget(){
+  if(!cloudSession||consentGateOpen) return;
+  const data=widgetSummary(), json=JSON.stringify(data);
+  if(json===cloudLastWidgetJSON) return;
+  try{
+    const sb=await getSbClient();
+    const {error}=await sb.from('widget_summary')
+      .upsert({user_id:cloudSession.user.id, data, updated_at:new Date().toISOString()});
+    if(error) throw error;
+    cloudLastWidgetJSON=json;
+  }catch(e){ /* best effort: the widget just shows its last good copy */ }
 }
 
 // ROADMAP.md 5.2: no data syncs for a signed-in user until a current-version
@@ -1887,6 +1934,7 @@ async function cloudProceedAfterAuth(sb){
   if(!ok) return;
   await cloudReconcile(sb);
   await cloudSyncProfile(sb);
+  cloudPushWidget();
 }
 // ROADMAP.md 5.3. Pulls the last 30 days from metrics into METRICS, keyed
 // day -> source -> {data, updated_at}. Called from cloudReconcile() so it

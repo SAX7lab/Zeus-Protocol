@@ -263,6 +263,13 @@ Routes, once phase 5 exists:
 Sequencing: **do not start this before phase 5.** Building it against
 `localStorage` means building it twice.
 
+**Scriptable route built 2026-12-21.** The app writes a 7-day summary to
+`widget_summary` after every sync (`widgetSummary()` in `index.html`); the
+read-only `widget` Edge Function serves it with a device token; the script
+is `widget/zeus-widget.js`, setup in `README.md`. Display only — ticking still
+happens in the app, and a tap opens the script in Scriptable, not Zeus: iOS
+gives a Home Screen web app no URL another app can open it with.
+
 ### Decision point
 
 Whether to go beyond 6.1 hinges on one question: **is native Apple Health

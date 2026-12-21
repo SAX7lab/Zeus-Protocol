@@ -2,6 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<!-- Scripts only from this site and the two CDNs the app uses (pdf.js on
+     cdnjs; supabase-js and Tesseract on jsDelivr). 'unsafe-inline' stays
+     because the app is one file with inline handlers; wasm-unsafe-eval is
+     for the Tesseract OCR engine. connect-src is left open on purpose: the
+     calendar proxy is a URL the user types in. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; worker-src 'self' blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <!-- Zoom is switched off deliberately: the layout is already phone-width, and
      a stray pinch or a double-tap on a checkbox would otherwise leave the whole
      page magnified. iOS honours this in a home-screen app; plain Safari ignores
@@ -1723,7 +1729,12 @@ function mergeNewDefaults(){
 // read nothing on its own.
 const SUPABASE_URL='https://npdjguzxylmlaogourac.supabase.co';
 const SUPABASE_ANON_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5wZGpndXp4eWxtbGFvZ291cmFjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY5NTEwOTYsImV4cCI6MjEwMjUyNzA5Nn0.-1_rCnPZYtq_Y_pDdcFcffi7pLQBC0Q7PyFbAnpkqjA';
-const SUPABASE_SDK_URL='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js';
+// Pinned to an exact release with a Subresource Integrity hash: a floating
+// @2 ran whatever the CDN served next, with full access to the session.
+// To upgrade, change the version and recompute the hash:
+//   curl -s <url> | openssl dgst -sha384 -binary | openssl base64 -A
+const SUPABASE_SDK_URL='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js';
+const SUPABASE_SDK_SRI='sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV';
 // Connection metadata, not app data: deliberately its own key, outside
 // DB_KEY and the STATE_KEYS/collectState() contract, so it never ends up
 // in the JSON backup export.
@@ -1783,7 +1794,7 @@ function loadSupabaseSDK(){
   if(sbLoadPromise) return sbLoadPromise;
   sbLoadPromise=new Promise((resolve,reject)=>{
     const s=document.createElement('script');
-    s.src=SUPABASE_SDK_URL;
+    s.src=SUPABASE_SDK_URL; s.integrity=SUPABASE_SDK_SRI; s.crossOrigin='anonymous';
     s.onload=()=>resolve();
     s.onerror=()=>{ sbLoadPromise=null; reject(new Error('Could not load the sync library — check your connection.')); };
     document.head.appendChild(s);
@@ -2192,9 +2203,12 @@ const MARKERS=[
  {k:'zn',    n:'Zinc',            u:'µg/dL', lo:70,   hi:120,  re:/\bzink\b|\bzinc\b/i},
 ];
 
-function injectScript(src,errMsg){
+// sri: Subresource Integrity hash — the browser refuses the file if the CDN
+// ever serves different bytes for this exact version.
+function injectScript(src,errMsg,sri){
   return new Promise((res,rej)=>{
     const el=document.createElement('script');
+    if(sri){ el.integrity=sri; el.crossOrigin='anonymous'; }
     el.src=src; el.onload=()=>res(); el.onerror=()=>rej(new Error(errMsg||'Could not load the PDF reader. Check your connection.'));
     document.head.appendChild(el);
   });
@@ -2202,7 +2216,7 @@ function injectScript(src,errMsg){
 async function ensurePdfJs(){
   if(window.pdfjsLib) return;
   const base='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
-  await injectScript(base+'pdf.min.js');
+  await injectScript(base+'pdf.min.js',null,'sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e');
   window.pdfjsLib.GlobalWorkerOptions.workerSrc=base+'pdf.worker.min.js';
 }
 
@@ -2213,7 +2227,8 @@ async function ensurePdfJs(){
 async function ensureTesseract(){
   if(window.Tesseract) return;
   await injectScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js',
-    'Could not load the OCR reader. Check your connection.');
+    'Could not load the OCR reader. Check your connection.',
+    'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F');
 }
 
 // Render each PDF page to a canvas with pdf.js, then OCR that image with
@@ -2540,7 +2555,11 @@ function nextFullHour(){
   d.setHours(d.getHours()+1);
   return d;
 }
-const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+// Quotes too, not just < > &: values also land inside attributes, and a
+// calendar feed's UID is whatever the event's sender chose — an unescaped
+// " there let a crafted invite add its own attributes to the agenda row.
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+  .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 
 /* ---------- UNDO ----------
    One mechanism for every single-item deletion, so no tab owns its own
@@ -4143,10 +4162,10 @@ function renderAgenda(c){
       const dot=sub?`<span class="tag-dot" style="background:${sub.color}"></span>`:'';
       const label=sub?esc(sub.name):(e.src==='sub'?'Calendar':'Imported');
       row.innerHTML=`<span class="ag-time">${a.allDay?'all<small>day</small>':a.t+'<small>'+e.dur+' min</small>'}</span>
-        <div class="check ${done?'on':''}" data-id="ev:${e.id}"></div>
+        <div class="check ${done?'on':''}" data-id="ev:${esc(e.id)}"></div>
         <div class="rbody"><div class="rtitle">${esc(e.title)}</div>
           <div class="rmeta"><span class="tag ${e.src==='sub'?'google':'imported'}">${dot}${label}</span></div></div>
-        ${e.src==='sub'?'':`<div class="acts"><button class="ico del" data-edel="${e.id}">✕</button></div>`}`;
+        ${e.src==='sub'?'':`<div class="acts"><button class="ico del" data-edel="${esc(e.id)}">✕</button></div>`}`;
     }
     c.appendChild(row);
     if(a.kind==='routine') c.insertAdjacentHTML('beforeend',descPanelHTML(a.ref,'r:'+a.ref.id));

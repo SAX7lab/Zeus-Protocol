@@ -267,7 +267,17 @@ export async function syncWhoopUser(
   clientId: string,
   clientSecret: string,
 ): Promise<WhoopSyncResult | WhoopSyncError> {
-  const tokenRow = await ensureFreshWhoopToken(admin, userId, clientId, clientSecret);
+  // ensureFreshWhoopToken throws when Whoop rejects the refresh (access
+  // revoked on Whoop's side, or a rotated refresh token lost to a race) or
+  // the new tokens can't be saved. Caught here so it is one account's
+  // failure: uncaught, it aborted whoop-sync-all's loop for every account
+  // after this one and surfaced as a bare 500 from whoop-sync.
+  let tokenRow: WhoopTokenRow | null;
+  try {
+    tokenRow = await ensureFreshWhoopToken(admin, userId, clientId, clientSecret);
+  } catch {
+    return { ok: false, error: "Whoop access expired or was revoked. Reconnect Whoop in the app." };
+  }
   if (!tokenRow) return { ok: false, error: "Whoop is not connected." };
 
   const since = new Date();

@@ -4481,6 +4481,7 @@ async function acctSignOut(){
   if(cloudPushTimer){ clearTimeout(cloudPushTimer); cloudPushTimer=null; }
   try{ if(sbClient) await sbClient.auth.signOut(); }catch(e){}
   cloudSession=null; cloudEmail=''; cloudLastSyncedAt=null; cloudLastPushedJSON=null;
+  wgTokens=[]; wgLoaded=false; wgPlain=null; wgMsg=''; cloudLastWidgetJSON=null;
   cloudConflict=null; cloudStatus='offline'; cloudStatusMsg=''; acctMsg=''; acctOpen=false;
   consentRow=null; consentGateOpen=false; consentChecked=false;
   acctDeleteOpen=false; acctDeleteTyped=''; acctDeleteBusy=false; acctDeleteMsg='';
@@ -4640,6 +4641,7 @@ function renderSettingsSheet(){
     +personalisationCardHTML()
     +whoopConnectCardHTML()
     +appleHealthSettingsHTML()
+    +widgetCardHTML()
     +calDataSectionHTML()
     +`<div class="sheet-actions"><button class="btn-primary" style="flex:1" onclick="closeSettingsSheet()">Done</button></div>`;
   ov.classList.add('open');
@@ -4721,7 +4723,7 @@ async function connLoadTokens(){
     const sb=await getSbClient();
     const {data,error}=await sb.from('device_tokens')
       .select('id,label,created_at,last_used')
-      .eq('user_id',cloudSession.user.id).is('revoked_at',null)
+      .eq('user_id',cloudSession.user.id).eq('purpose','apple_health').is('revoked_at',null)
       .order('created_at',{ascending:false});
     if(error) throw error;
     connTokens=data||[];
@@ -4818,7 +4820,7 @@ async function connDisconnectAll(){
     const sb=await getSbClient();
     const {error}=await sb.from('device_tokens')
       .update({revoked_at:new Date().toISOString()})
-      .eq('user_id',cloudSession.user.id).is('revoked_at',null);
+      .eq('user_id',cloudSession.user.id).eq('purpose','apple_health').is('revoked_at',null);
     if(error) throw error;
     await connLoadTokens();
     connOpen=false;
@@ -4863,6 +4865,91 @@ function connectionsCardHTML(){
     <div id="connTokenList" style="margin-top:14px">${connTokenListHTML()}</div>
   </div>`;
 }
+/* Home Screen widget (ROADMAP.md 6.4). Its own card and its own tokens
+   (device_tokens.purpose='widget'), separate from Apple Health: a widget
+   token can only read widget_summary, and must never make the Apple Health
+   card report a connected source. Always shown, so a signed-out user sees
+   why it needs an account rather than finding nothing at all. */
+let wgTokens=[], wgLoaded=false, wgLoading=false, wgBusy=false, wgPlain=null, wgMsg='';
+const WIDGET_SCRIPT_URL='https://sax7lab.github.io/Zeus-Protocol/widget/zeus-widget.js';
+async function wgLoad(){
+  if(!cloudSession) return;
+  try{
+    const sb=await getSbClient();
+    const {data,error}=await sb.from('device_tokens').select('id,label,created_at,last_used')
+      .eq('user_id',cloudSession.user.id).eq('purpose','widget').is('revoked_at',null)
+      .order('created_at',{ascending:false});
+    if(error) throw error;
+    wgTokens=data||[];
+  }catch(e){ wgMsg=e.message||'Could not load widget tokens.'; }
+}
+async function wgGenerate(){
+  if(!cloudSession||wgBusy) return;
+  wgBusy=true; wgMsg=''; render();
+  try{
+    const token=randomDeviceToken(), hash=await sha256Hex(token);
+    const sb=await getSbClient();
+    const {error}=await sb.from('device_tokens').insert({user_id:cloudSession.user.id,
+      token_hash:hash, label:'Home Screen widget', purpose:'widget'});
+    if(error) throw error;
+    wgPlain=token;   // shown once; only the hash is stored
+    await wgLoad();
+    cloudLastWidgetJSON=null; cloudPushWidget();   // make sure there is a summary to read
+  }catch(e){ wgMsg=e.message||'Could not create a token.'; }
+  wgBusy=false; render();
+}
+async function wgRevoke(id){
+  if(!cloudSession) return;
+  if(!confirm('Revoke this widget token? The widget using it stops updating.')) return;
+  try{
+    const sb=await getSbClient();
+    const {error}=await sb.from('device_tokens').update({revoked_at:new Date().toISOString()})
+      .eq('id',id).eq('purpose','widget');
+    if(error) throw error;
+    await wgLoad();
+  }catch(e){ wgMsg=e.message||'Could not revoke the token.'; }
+  render();
+}
+async function wgCopy(){
+  if(!wgPlain) return;
+  try{ await navigator.clipboard.writeText(wgPlain); wgMsg='Copied.'; }
+  catch(e){ wgMsg='Could not copy — select the text and copy it manually.'; }
+  render();
+}
+function widgetCardHTML(){
+  const head=`<div class="gtop"><span class="gtitle">Home Screen widget</span></div>`;
+  const msg=wgMsg?`<div class="gsub" style="margin:10px 0 0;color:${/copied/i.test(wgMsg)?'var(--moss)':'var(--rose)'}">${esc(wgMsg)}</div>`:'';
+  if(!cloudSession){
+    return `<div class="gcard">${head}<div class="gsub">Shows today's progress and what's next on your Home Screen, via the free Scriptable app. Needs an account: sign in under Account &amp; cloud sync above first.</div></div>`;
+  }
+  if(!wgLoaded&&!wgLoading){
+    wgLoading=true;
+    wgLoad().then(()=>{ wgLoading=false; wgLoaded=true; render(); });
+  }
+  if(!wgLoaded) return `<div class="gcard">${head}<div class="gsub">Loading…</div></div>`;
+  if(wgPlain){
+    return `<div class="gcard">${head}
+      <div class="gsub" style="color:var(--amber);margin-bottom:6px">Copy this now — it will not be shown again. Paste it into the Zeus script in Scriptable.</div>
+      <div class="gid-input" style="user-select:all;word-break:break-all;cursor:text">${esc(wgPlain)}</div>
+      <div class="backup-row" style="margin-top:0">
+        <button class="gbtn pri" onclick="wgCopy()">Copy</button>
+        <button class="gbtn sec" onclick="wgPlain=null;wgMsg='';render()">Done</button>
+      </div>${msg}</div>`;
+  }
+  const list=wgTokens.map(t=>`<div class="gsub" style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <span>Created ${esc(new Date(t.created_at).toLocaleDateString('en-GB'))} · ${t.last_used?'last read '+esc(new Date(t.last_used).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})):'not used yet'}</span>
+      <button class="gbtn sec" data-wgrevoke="${esc(t.id)}">Revoke</button></div>`).join('');
+  return `<div class="gcard">${head}
+    <div class="gsub">Today's progress and next items on your Home Screen or Lock Screen, via the free Scriptable app. Read-only: the token can't change anything. Script: <span style="user-select:all;word-break:break-all">${esc(WIDGET_SCRIPT_URL)}</span></div>
+    ${list}
+    <div class="backup-row" style="margin-top:0">
+      <button class="gbtn pri" ${wgBusy?'disabled':''} onclick="wgGenerate()">${wgBusy?'Generating…':(wgTokens.length?'Generate another token':'Generate widget token')}</button>
+    </div>${msg}</div>`;
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest&&e.target.closest('[data-wgrevoke]');
+  if(b) wgRevoke(b.dataset.wgrevoke);
+});
 // Connect card + token management — lives in the header Settings sheet now
 // (renderSettingsSheet). The actual step/workout dashboard is
 // activitySectionHTML(), called directly from renderIntegrations; it

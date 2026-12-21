@@ -76,8 +76,9 @@ read-only `widget` Edge Function serves it to the script with a device token.
 No calendar events or lab values are included. Setup:
 
 1. Install **Scriptable** from the App Store.
-2. In Zeus (signed in): Settings → Connections → generate a token labelled
-   `Widget`, and copy it (it is shown only once).
+2. In Zeus, signed in to your account: Settings → **Home Screen widget** →
+   Generate widget token → Copy (it is shown only once). Widget tokens are
+   read-only and separate from Apple Health tokens.
 3. In Scriptable: **+** → paste the contents of
    `https://sax7lab.github.io/Zeus-Protocol/widget/zeus-widget.js` → name it
    `Zeus` → run it once (▶) and paste the token when asked.
@@ -86,4 +87,4 @@ No calendar events or lab values are included. Setup:
 5. Optional Lock Screen: long-press the Lock Screen → Customise → add a
    Scriptable widget (rectangular or circular) → Script: `Zeus`.
 
-To revoke access, revoke the token in Connections.
+To revoke access, revoke the token in the Home Screen widget card.

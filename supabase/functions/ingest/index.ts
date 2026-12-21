@@ -270,6 +270,8 @@ Deno.serve(async (req: Request) => {
   const { data: candidates, error: lookupError } = await admin
     .from("device_tokens")
     .select("id,user_id,token_hash")
+    // Widget tokens are read-only (device_tokens.purpose in zeus-schema.sql).
+    .eq("purpose", "apple_health")
     .is("revoked_at", null);
   if (lookupError) {
     console.error("ingest: device_tokens lookup failed");

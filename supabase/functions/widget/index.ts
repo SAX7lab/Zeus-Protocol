@@ -52,6 +52,7 @@ Deno.serve(async (req: Request) => {
   const { data: candidates, error: lookupError } = await admin
     .from("device_tokens")
     .select("id,user_id,token_hash")
+    .eq("purpose", "widget")
     .is("revoked_at", null);
   if (lookupError) {
     console.error("widget: device_tokens lookup failed");

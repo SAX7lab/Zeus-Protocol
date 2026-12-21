@@ -3,7 +3,7 @@
 //
 // Reads the summary the Zeus app saves after every sync, through the
 // read-only `widget` Edge Function, with a device token minted in the app
-// (Settings → Connections). The token is kept in Scriptable's Keychain,
+// (Settings → Home Screen widget). The token is kept in Scriptable's Keychain,
 // never in this file. Sizes: medium (ring + next four), small (ring + next
 // one), Lock Screen rectangular (next item + %) and circular (%).
 
@@ -28,7 +28,7 @@ const hhmm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 async function setupToken() {
   const a = new Alert();
   a.title = "Zeus widget";
-  a.message = "Paste the device token from Zeus → Settings → Connections.";
+  a.message = "Paste the token from Zeus → Settings → Home Screen widget.";
   a.addSecureTextField("Device token", "");
   a.addAction("Save");
   a.addCancelAction("Cancel");

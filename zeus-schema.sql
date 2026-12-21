@@ -136,6 +136,16 @@ create table if not exists device_tokens (
 
 create index if not exists device_tokens_user_idx on device_tokens (user_id);
 
+-- What a token may do. Apple Health Shortcut tokens write metrics (ingest);
+-- widget tokens only read widget_summary (widget). Each function accepts
+-- only its own purpose, so a token copied out of Scriptable cannot post
+-- health data, and the Apple Health card never counts a widget token as
+-- a connected source. Existing rows predate widgets, hence the default.
+alter table device_tokens add column if not exists purpose text not null default 'apple_health';
+alter table device_tokens drop constraint if exists device_tokens_purpose_check;
+alter table device_tokens add constraint device_tokens_purpose_check
+  check (purpose in ('apple_health','widget'));
+
 -- ---------------------------------------------------------------
 -- Row level security. The Edge Function writes with the service
 -- role and bypasses these; they govern what the app itself may see.

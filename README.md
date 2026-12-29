@@ -28,7 +28,8 @@ timeline, with a live eating-window countdown. **Routines** support optional
 items you switch on per day, weekday scheduling and streak counters.
 **Supplements** are grouped into timed blocks with doses. **Tasks** track
 one-off and dated to-dos with overdue tracking, separate from the daily
-routine. **Calendar** subscribes to iCal feeds through a Cloudflare Worker
+routine. **Count** tracks water against a daily goal, and shows as an all-day
+row in the agenda. **Calendar** subscribes to iCal feeds through a Cloudflare Worker
 proxy, with month, week and day views. **Bio** reads biomarkers from lab
 PDFs — including scanned reports with no text layer, via an in-browser OCR
 fallback (Tesseract.js) — and compares them against previous panels,
@@ -53,8 +54,8 @@ Live at `https://sax7lab.github.io/Zeus-Protocol/`.
 
 ## Status
 
-Actively developed. Core tracking (Agenda/Routines/Supplements/Tasks/
-Calendar/Bio) and the Supabase backend (accounts, sync, GDPR) are deployed.
+Actively developed. Core tracking (Agenda/Routines/Supplements/Count/
+Tasks/Calendar/Bio) and the Supabase backend (accounts, sync, GDPR) are deployed.
 Whoop and Apple Health integrations are deployed and verified against real
 connected accounts, including a scheduled Whoop sync (twice daily via GitHub
 Actions, in addition to the in-app "Sync now"); Whoop is currently gated by

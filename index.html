@@ -970,6 +970,45 @@
   .upload-zone, .gcard, .dose, .block-time,
   .streak-pill, .undo-toast { border-radius:0; }
 
+  /* ---------- count ---------- */
+  .w-goal { font-family:var(--mono); font-size:12px; font-weight:700; color:var(--frost); background:none;
+    border:none; padding:10px 0 10px 12px; margin:-10px 0; }
+  .w-step { display:flex; align-items:center; justify-content:space-between; padding:10px 0; margin-top:8px;
+    border-top:1px solid var(--line); border-bottom:1px solid var(--line); font-size:13px; color:var(--muted); }
+  .w-step b { font-family:var(--mono); font-size:16px; color:var(--ink); }
+  .w-step button { width:44px; height:44px; background:var(--frost-soft); border:1px solid var(--line);
+    color:var(--frost); font-size:20px; }
+  .w-gauge { display:block; width:100%; max-width:264px; margin:14px auto 0; overflow:visible; --lit:var(--frost); }
+  .w-gauge.hit { --lit:var(--moss); }
+  .w-gauge line { stroke:var(--line); stroke-width:4; }
+  .w-gauge line.lit { stroke:var(--lit); }
+  .w-gauge .rim { fill:none; stroke:var(--line); stroke-width:1; }
+  .w-gauge text { font-family:var(--mono); text-anchor:middle; fill:var(--muted); font-size:12px; }
+  .w-gauge .val { font-size:46px; font-weight:700; fill:var(--ink); letter-spacing:-.03em; }
+  .w-gauge .pc { font-size:18px; font-weight:700; fill:var(--lit); }
+  .w-status { text-align:center; font-size:14px; color:var(--muted); margin:8px 0 18px; }
+  .w-status.hit { color:var(--moss); }
+  .w-quick { display:flex; gap:8px; }
+  .w-quick button { flex:1 1 0; min-width:0; min-height:58px; background:var(--frost-soft);
+    border:1px solid rgba(95,216,245,.45); color:var(--frost); font-family:var(--mono);
+    clip-path:polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px); }
+  .w-quick button:active { background:rgba(95,216,245,.32); }
+  .w-quick b { display:block; font-size:16px; }
+  .w-quick small { font-size:11px; color:var(--muted); }
+  .w-custom { display:flex; gap:8px; margin-top:8px; }
+  .w-custom input { flex:1; min-width:0; min-height:44px; padding:0 12px; background:var(--bg); border:1px solid var(--line);
+    border-radius:0; color:var(--ink); font-family:var(--mono); font-size:16px; }
+  .w-custom input::placeholder { color:var(--faint); font-size:13px; }
+  .w-ml { font-family:var(--mono); font-size:15px; }
+  .w-mini { display:flex; align-items:center; gap:10px; margin-top:7px; }
+  .w-mini span { flex:none; font-family:var(--mono); font-size:11.5px; color:var(--muted); }
+  .w-track { flex:1; min-width:0; max-width:220px; height:4px; background:var(--line); }
+  .w-track i { display:block; height:100%; background:var(--frost); }
+  .w-track i.hit { background:var(--moss); }
+  .water-row .rbody { cursor:pointer; }
+  .w-plus { flex:none; min-width:52px; min-height:44px; background:var(--frost-soft); border:1px solid var(--line);
+    color:var(--frost); font-family:var(--mono); font-size:12.5px; font-weight:700; }
+
   /* ============ Desktop (>=900px): three-column shell ============
      Everything below is scoped to this query. Nothing above changes, so
      narrowing back under 900px returns exactly to the phone layout. */
@@ -1176,6 +1215,7 @@
       <button class="tab active" id="tab-agenda" onclick="setTab('agenda')">Agenda</button>
       <button class="tab" id="tab-routine" onclick="setTab('routine')">Routine</button>
       <button class="tab" id="tab-supps" onclick="setTab('supps')">Supps</button>
+      <button class="tab" id="tab-count" onclick="setTab('count')">Count</button>
       <button class="tab" id="tab-tasks" onclick="setTab('tasks')">Tasks</button>
       <button class="tab" id="tab-cal" onclick="setTab('cal')">Calendar</button>
       <button class="tab" id="tab-bio" onclick="setTab('bio')">Bio</button>
@@ -1423,7 +1463,7 @@ let seenDefaults=[];   // ids already reconciled against saved data
    profiles on top of that — see the CLOUD SYNC section below.
    ====================================================================== */
 let DISPLAY_NAME='';
-const SECTION_KEYS=['agenda','routine','supps','tasks','cal','bio','integrations'];
+const SECTION_KEYS=['agenda','routine','supps','count','tasks','cal','bio','integrations'];
 // Merges onto the all-on default rather than trusting a saved/remote value
 // outright. Missing, null, an array, a non-object, or an object with none
 // of SECTION_KEYS present all count as malformed and fall back to every
@@ -1432,7 +1472,7 @@ const SECTION_KEYS=['agenda','routine','supps','tasks','cal','bio','integrations
 // these toggles regardless of SECTIONS, but a corrupt value should never
 // have to depend on that to recover.
 function normalizeSections(raw){
-  const allTrue={agenda:true,routine:true,supps:true,tasks:true,cal:true,bio:true,integrations:true};
+  const allTrue={agenda:true,routine:true,supps:true,count:true,tasks:true,cal:true,bio:true,integrations:true};
   const isPlainObject=raw&&typeof raw==='object'&&!Array.isArray(raw);
   if(!isPlainObject||!SECTION_KEYS.some(k=>k in raw)) return {...allTrue};
   const merged={...allTrue, ...raw};
@@ -1547,6 +1587,22 @@ let IMPORTED=[];           // {id,title,start:Date,dur,allDay,rrule,src:'ics'|'m
 // {id,title,done,doneAt,date:'YYYY-MM-DD'|null,time:'HH:MM'|null,createdAt}
 // No defaults — the list starts empty and is entirely the user's.
 let TASKS=[];
+// Water count: goal in ml, log[dateKey]=[{id,ml,t}] with t 'HH:MM', or ''
+// when the amount was added to an earlier day.
+const WATER_GOAL_DEFAULT=3000;
+// Rebuilt field by field: entries come back from backup files and the cloud,
+// and their id lands inside an inline onclick, where esc() is no protection.
+function normalizeWater(raw){
+  const w=raw&&typeof raw==='object'?raw:{}, goal=Number(w.goal), log={};
+  Object.entries(w.log&&typeof w.log==='object'?w.log:{}).forEach(([k,list])=>{
+    if(!Array.isArray(list)) return;
+    log[k]=list.filter(e=>e&&Number(e.ml)>0).map((e,i)=>({
+      id:/^[\w.]+$/.test(e.id)?e.id:'w'+k.replace(/\W/g,'')+'_'+i,
+      ml:Number(e.ml), t:typeof e.t==='string'?e.t:''}));
+  });
+  return {goal:goal>0?goal:WATER_GOAL_DEFAULT, log};
+}
+let WATER=normalizeWater();
 // Blood-pressure log: {id, sys, dia, pulse|null, ts} with ts an ISO string.
 // Kept sorted oldest-first, which the chart and "latest" lookup both rely on.
 let BP=[];
@@ -1563,7 +1619,7 @@ let canPersist=true, lastSaveOk=null;
 // downgrading and re-upgrading does not silently drop data.
 const STATE_KEYS=['v','schema','exportedAt','appVersion','ROUTINES','SUPP_BLOCKS','state',
   'suppState','optOn','PANELS','seenDefaults','IMPORTED','SUBS','SUB_URL','SUB_PROXY',
-  'SUB_MINUTES','EAT_START','EAT_END','TASKS','BP','DISPLAY_NAME','SECTIONS'];
+  'SUB_MINUTES','EAT_START','EAT_END','TASKS','BP','DISPLAY_NAME','SECTIONS','WATER'];
 let UNKNOWN_STATE={};
 
 /* The single source of truth for what gets persisted. saveAll() writes this,
@@ -1580,7 +1636,7 @@ function collectState(){
   return {
     ...UNKNOWN_STATE,
     v:2, ROUTINES, SUPP_BLOCKS, state, suppState, optOn, PANELS, seenDefaults, TASKS, BP,
-    DISPLAY_NAME, SECTIONS,
+    DISPLAY_NAME, SECTIONS, WATER,
     IMPORTED: IMPORTED.map(e=>({...e,start:e.start.toISOString()})),
     SUBS: SUBS.map(s=>({id:s.id,url:s.url,name:s.name,color:s.color,status:s.status,msg:s.msg,
       last:s.last?new Date(s.last).toISOString():null})),
@@ -1665,6 +1721,7 @@ function applyBackup(d){
   if(typeof d.EAT_END==='number') EAT_END=d.EAT_END;
   DISPLAY_NAME=typeof d.DISPLAY_NAME==='string'?d.DISPLAY_NAME:'';
   SECTIONS=normalizeSections(d.SECTIONS);
+  WATER=normalizeWater(d.WATER);
 }
 
 function loadAll(){
@@ -2895,7 +2952,7 @@ function setTab(t){
   SECTION_KEYS.forEach(x=>document.getElementById('tab-'+x).classList.toggle('active',x===t));
   document.getElementById('pageTitle').textContent =
     t==='agenda'?'Agenda':t==='routine'?'Daily Routine':t==='supps'?'Supplements':
-    t==='tasks'?'Tasks':t==='cal'?'Calendar':t==='integrations'?'Integrations':'Bio Analysis';
+    t==='count'?'Count':t==='tasks'?'Tasks':t==='cal'?'Calendar':t==='integrations'?'Integrations':'Bio Analysis';
   // Tasks are not day-scoped and deliberately excluded from the daily
   // percentage, so it hides the day nav and progress bar like cal/bio do.
   // Integrations has its own per-metric day selection (actSelectedDay),
@@ -2905,7 +2962,7 @@ function setTab(t){
   // width (it's a persistent sidebar there, not part of the day header).
   document.getElementById('progWrap').style.display = (chromeless&&!isDesktopLayout())?'none':'block';
   document.querySelector('.daynav').style.display = chromeless?'none':'flex';
-  document.querySelector('.fab').style.display = (t==='bio'||t==='integrations')?'none':'block';
+  document.querySelector('.fab').style.display = (t==='bio'||t==='integrations'||t==='count')?'none':'block';
   window.scrollTo(0,0);
   const btn=document.getElementById('tab-'+t);
   if(btn&&btn.scrollIntoView) btn.scrollIntoView({inline:'center',block:'nearest'});
@@ -3024,6 +3081,7 @@ function render(){
   if(activeTab==='agenda') renderAgenda(c);
   else if(activeTab==='routine') renderRoutine(c);
   else if(activeTab==='supps') renderSupps(c);
+  else if(activeTab==='count') renderCount(c);
   else if(activeTab==='tasks') renderTasks(c);
   else if(activeTab==='cal') renderCalendar(c);
   else if(activeTab==='bio') renderBio(c);
@@ -4154,13 +4212,95 @@ function agendaActivityLineHTML(){
   if(mins!=null) parts.push(`<span><b>${esc(String(mins))}</b> min active</span>`);
   return parts.length?`<div class="act-today">${parts.join('')}</div>`:'';
 }
+/* ---------- COUNT ----------
+   Per-day counters; water is the first. Logged as entries rather than a
+   running total, so a mis-tap can be taken back individually. */
+const litres=ml=>(ml/1000).toFixed(2).replace(/0$/,'');
+let waterGoalOpen=false;
+function waterOn(d){
+  const log=WATER.log[key(d)]||[], ml=log.reduce((n,e)=>n+e.ml,0);
+  return {log,ml,pct:Math.round(ml/WATER.goal*100),hit:ml>=WATER.goal,
+    future:dayStart(d)>dayStart(new Date())};
+}
+function waterAdd(ml){
+  ml=Math.round(ml); if(!(ml>0&&ml<=5000)) return;
+  const k=dk();
+  // An amount added to an earlier day has no honest clock time.
+  (WATER.log[k]=WATER.log[k]||[]).push({id:'w'+Date.now()+Math.random(),ml,t:sameDay(viewDate,new Date())?hhmm(new Date()):''});
+  render();
+}
+function waterAddCustom(){ waterAdd(parseFloat(document.getElementById('waterMl').value)); }
+function waterGoalStep(n){ WATER.goal=Math.max(500,Math.min(8000,WATER.goal+n)); render(); }
+function waterDelete(id){
+  const list=WATER.log[dk()], i=list.findIndex(e=>e.id===id), e=list[i];
+  deleteWithUndo(e.ml+' ml',()=>list.splice(i,1),()=>list.splice(i,0,e));
+}
+// Segmented gauge: 48 ticks over 270 degrees, so progress reads as an
+// instrument and the open bottom holds the percentage.
+function waterGauge(w){
+  const N=48, lit=Math.min(N,w.ml?Math.max(1,Math.floor(w.ml/WATER.goal*N)):0);
+  let t='';
+  for(let i=0;i<N;i++){
+    const a=(135+270*i/(N-1))*Math.PI/180, c=Math.cos(a), s=Math.sin(a);
+    t+=`<line x1="${(120+90*c).toFixed(1)}" y1="${(120+90*s).toFixed(1)}" x2="${(120+110*c).toFixed(1)}" y2="${(120+110*s).toFixed(1)}" class="${i<lit?'lit':''}"/>`;
+  }
+  return `<svg class="w-gauge${w.hit?' hit':''}" viewBox="0 0 240 212" role="img" aria-label="${litres(w.ml)} of ${litres(WATER.goal)} litres, ${w.pct} percent">
+    <path class="rim" d="M66.3 173.7A76 76 0 1 1 173.7 173.7"/>${t}
+    <text x="120" y="128" class="val">${litres(w.ml)}</text>
+    <text x="120" y="150" class="unit">litres</text>
+    <text x="120" y="200" class="pc">${w.pct}%</text></svg>`;
+}
+function renderCount(c){
+  const w=waterOn(viewDate), left=WATER.goal-w.ml;
+  const status=w.future?'Nothing to log yet':w.hit?(left<0?`Goal reached · ${litres(-left)} L over`:'Goal reached'):`${litres(left)} L to go`;
+  c.insertAdjacentHTML('beforeend',`
+    <section class="gcard w-card">
+      <div class="gtop"><span class="gtitle">Water</span>
+        <button class="w-goal" aria-expanded="${waterGoalOpen}" onclick="waterGoalOpen=!waterGoalOpen;render()">Goal ${litres(WATER.goal)} L ${waterGoalOpen?'✓':'✎'}</button></div>
+      ${waterGoalOpen?`<div class="w-step"><button onclick="waterGoalStep(-250)" aria-label="Lower goal by 250 millilitres">−</button>
+        <span><b>${litres(WATER.goal)} L</b> per day</span>
+        <button onclick="waterGoalStep(250)" aria-label="Raise goal by 250 millilitres">+</button></div>`:''}
+      ${waterGauge(w)}
+      <div class="w-status${w.hit?' hit':''}">${status}</div>
+      ${w.future?'':`<div class="w-quick">
+        ${[[200,'Glass'],[500,'Can'],[750,'Bottle']].map(([ml,n])=>`<button onclick="waterAdd(${ml})"><b>+${ml}</b><small>${n}</small></button>`).join('')}</div>
+      <div class="w-custom"><input id="waterMl" type="number" inputmode="numeric" min="1" max="5000" placeholder="Other amount, ml" aria-label="Other amount in millilitres" onkeydown="if(event.key==='Enter')waterAddCustom()">
+        <button class="bp-add" onclick="waterAddCustom()">Add</button></div>`}
+    </section>`);
+  if(!w.log.length) return;
+  c.insertAdjacentHTML('beforeend',`<div class="day-sep">Logged</div>`+[...w.log].reverse().map(e=>`
+    <div class="row"><span class="ag-time">${esc(e.t||'—')}</span>
+      <div class="rbody"><div class="w-ml">${e.ml} ml</div></div>
+      <div class="acts"><button class="ico del" onclick="waterDelete('${e.id}')" aria-label="Delete ${e.ml} millilitres">✕</button></div></div>`).join(''));
+}
+
+/* The agenda's view of the counter. Not an agendaOn() entry, because where it
+   goes depends on whether it is finished: the agenda opens scrolled to the
+   NOW line, so an all-day row pinned at the top is out of sight by
+   afternoon, which is exactly when there is still water to drink. */
+function waterRowEl(w){
+  const row=document.createElement('div');
+  row.className='row water-row'+(w.hit?' done':'');
+  row.innerHTML=`<span class="ag-time">all<small>day</small></span>
+    <div class="check ${w.hit?'on':''}" onclick="setTab('count')"></div>
+    <div class="rbody" onclick="setTab('count')"><div class="rtitle">Water</div>
+      <div class="w-mini"><div class="w-track"><i class="${w.hit?'hit':''}" style="width:${Math.min(100,w.pct)}%"></i></div>
+        <span>${litres(w.ml)} / ${litres(WATER.goal)} L</span></div></div>
+    ${w.future?'':'<button class="w-plus" onclick="waterAdd(250)" aria-label="Add 250 millilitres of water">+250</button>'}`;
+  return row;
+}
+
 function renderAgenda(c){
   c.insertAdjacentHTML('beforeend', agendaActivityLineHTML());
   c.insertAdjacentHTML('beforeend', systemsHTML());
   const items=agendaOn(viewDate);
+  const water=SECTIONS.count?waterOn(viewDate):null;
+  const waterAtNow=water&&!water.hit&&sameDay(viewDate,new Date());
+  if(water&&!waterAtNow) c.appendChild(waterRowEl(water));
   // insertAdjacentHTML, not innerHTML: the systems block is already in here
   // and assigning would wipe it.
   if(!items.length){
+    if(waterAtNow) c.appendChild(waterRowEl(water));
     c.insertAdjacentHTML('beforeend','<div class="empty">Nothing on this day.<br>Tap + to add something.</div>');
     return;
   }
@@ -4174,6 +4314,7 @@ function renderAgenda(c){
       const n=document.createElement('div'); n.className='now-line'; n.id='scrollAnchor';
       n.innerHTML='<span class="lbl">NOW '+nowT+'</span><span class="ln"></span>';
       c.appendChild(n); nowPlaced=true;
+      if(waterAtNow) c.appendChild(waterRowEl(water));
     }
     const row=document.createElement('div');
     if(a.kind==='routine'){
@@ -4222,6 +4363,7 @@ function renderAgenda(c){
     const n=document.createElement('div'); n.className='now-line'; n.id='scrollAnchor';
     n.innerHTML='<span class="lbl">NOW '+nowT+'</span><span class="ln"></span>';
     c.appendChild(n);
+    if(waterAtNow) c.appendChild(waterRowEl(water));
   }
 
   c.querySelectorAll('[data-id]').forEach(x=>x.onclick=()=>{ const m=marks(state); m[x.dataset.id]=!m[x.dataset.id]; render(); });
@@ -4974,7 +5116,7 @@ function appleHealthSettingsHTML(){
    collapse state) is independent of the sign-in card's, and a signed-out
    user finds it too. */
 let persOpen=false;
-const SECTION_LABELS={agenda:'Agenda',routine:'Routine',supps:'Supplements',tasks:'Tasks',cal:'Calendar',bio:'Bio',integrations:'Integrations'};
+const SECTION_LABELS={agenda:'Agenda',routine:'Routine',supps:'Supplements',count:'Count',tasks:'Tasks',cal:'Calendar',bio:'Bio',integrations:'Integrations'};
 function setDisplayName(v){
   DISPLAY_NAME=v.trim();
   applyHeaderBrand();

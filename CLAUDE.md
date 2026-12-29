@@ -69,6 +69,12 @@ Per-day state is keyed by date string: `state[dateKey][routineId]` for ticks,
 `optOn[dateKey][routineId]` for which optional routines are switched on that
 day. Optional routines reset every day by design.
 
+`WATER` is `{goal, log}`: goal in ml, `log[dateKey]` a list of `{id, ml, t}`
+entries. Totals are always summed from the log, never stored. The agenda row is
+built by `renderAgenda()` rather than `agendaOn()`, because it sits under the
+NOW line until today's goal is met and at the top otherwise. Water does not
+count toward the daily percentage, same as tasks.
+
 The Supabase schema (phase 5) lives in `zeus-schema.sql` — never duplicate
 table or policy definitions elsewhere, including in `ROADMAP.md`. Re-run
 `rls-check.sql` after any change to tables or policies.

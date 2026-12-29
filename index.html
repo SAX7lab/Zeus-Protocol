@@ -1213,9 +1213,9 @@
   <div class="tabs-wrap" id="tabsWrap">
     <div class="tabs" id="tabs">
       <button class="tab active" id="tab-agenda" onclick="setTab('agenda')">Agenda</button>
+      <button class="tab" id="tab-count" onclick="setTab('count')">Count</button>
       <button class="tab" id="tab-routine" onclick="setTab('routine')">Routine</button>
       <button class="tab" id="tab-supps" onclick="setTab('supps')">Supps</button>
-      <button class="tab" id="tab-count" onclick="setTab('count')">Count</button>
       <button class="tab" id="tab-tasks" onclick="setTab('tasks')">Tasks</button>
       <button class="tab" id="tab-cal" onclick="setTab('cal')">Calendar</button>
       <button class="tab" id="tab-bio" onclick="setTab('bio')">Bio</button>
@@ -1463,7 +1463,7 @@ let seenDefaults=[];   // ids already reconciled against saved data
    profiles on top of that — see the CLOUD SYNC section below.
    ====================================================================== */
 let DISPLAY_NAME='';
-const SECTION_KEYS=['agenda','routine','supps','count','tasks','cal','bio','integrations'];
+const SECTION_KEYS=['agenda','count','routine','supps','tasks','cal','bio','integrations'];
 // Merges onto the all-on default rather than trusting a saved/remote value
 // outright. Missing, null, an array, a non-object, or an object with none
 // of SECTION_KEYS present all count as malformed and fall back to every

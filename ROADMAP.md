@@ -16,13 +16,12 @@ and verified 2026-09-07** — see below. Still open: the actual Apple
 Shortcut running on-device (data only arrives when it's manually
 triggered so far); Eight Sleep stays deferred.
 
-**2026-12-29 — Count tab (outside the phases).** Built, in review as a pull
-request, not merged yet: a water counter with an editable daily goal (default
-3 L), quick-add buttons (Glass 200, Can 500, Bottle 750 ml), a custom amount
-and a per-day log. It also shows in the agenda as an all-day row, under the
-NOW line until the goal is met. The log syncs with `app_data` when signed in.
-Tested in Chromium, not yet on an iPhone. Water is the first section; other
-counters can follow.
+**2026-12-29 — Count tab (outside the phases).** Merged to `main` as PR #1: a
+water counter with an editable daily goal (default 3 L), quick-add buttons
+(Glass 200, Can 500, Bottle 750 ml), a custom amount and a per-day log. It
+also shows in the agenda as an all-day row, under the NOW line until the goal
+is met. The log syncs with `app_data` when signed in. Tested in Chromium, not
+yet on an iPhone. Water is the first section; other counters can follow.
 
 **Phase 6** exists as a later option, not a commitment: packaging the web app
 properly, from PWA polish up to a native shell. Only 6.1 is a given; anything
